@@ -1,0 +1,4 @@
+stramlit
+pandas
+sckit-learn
+NLTK
