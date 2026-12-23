@@ -1,50 +1,82 @@
+
 import streamlit as st
-import sklearn
-import pandas
 import pickle
 import joblib
+import numpy as np
 
-st.title("MOVIE RECOOMENDATION SYSTEM")
+st.set_page_config(page_title="Movie Recommendation System")
 
-with open("movies.pickle",'rb') as m:
-    movies = pickle.load(m)
-
-
-
-similarities = joblib.load("similarity.joblib")
-
-movie_names=movies['title'].values
+st.title("MOVIE RECOMMENDATION SYSTEM")
 
 
+# Load files only once
+@st.cache_resource
+def load_data():
 
+    with open("movies.pickle", "rb") as m:
+        movies = pickle.load(m)
+
+    similarities = joblib.load("similarity.joblib")
+
+    return movies, similarities
+
+
+movies, similarities = load_data()
+
+movie_names = movies['title'].values
+
+
+# Recommendation function
 def recommend(name_movies):
 
-    movie_index = movies[movies['title'] == name_movies].index[0]
+    movie_index = movies.index[
+        movies['title'] == name_movies
+    ][0]
 
     recommendations = similarities[movie_index]
 
-    movie_list = sorted(
-        enumerate(recommendations),
-        reverse=True,
-        key=lambda x: x[1]
-    )[1:6]
+    # Find top 6 similar movies without sorting everything
+    top_indices = np.argpartition(
+        recommendations, -6
+    )[-6:]
+
+    # Sort only these selected movies
+    top_indices = sorted(
+        top_indices,
+        key=lambda x: recommendations[x],
+        reverse=True
+    )
 
     recommended_movies = []
 
-    for i in movie_list:
-        recommended_movies.append(movies.iloc[i[0]].title)
+    for index in top_indices:
+
+        if index != movie_index:
+            recommended_movies.append(
+                movies.iloc[index].title
+            )
+
+        if len(recommended_movies) == 5:
+            break
 
     return recommended_movies
 
 
+# Movie selection
+name_movies = st.selectbox(
+    "Enter the movie name",
+    movie_names
+)
 
 
-name_movies = st.selectbox("Enter the movie names",movie_names)
-
+# Recommend button
 if st.button("Recommend"):
-    r=recommend(name_movies)
-    st.write("The Recommend movies are :")
 
-    for i in r:
-        st.write(i)
+    with st.spinner("Finding similar movies..."):
 
+        results = recommend(name_movies)
+
+    st.subheader("Recommended Movies")
+
+    for i, movie in enumerate(results, 1):
+        st.write(f"{i}. {movie}")
